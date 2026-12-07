@@ -17,9 +17,9 @@ volumes:
 services:
   # 1. Reverse Proxy (Traefik/Verkeersregelaar)(Hij kijkt naar de subdomeinnaam die je typt en stuurt je zo verder naar de juiste container)
   traefik:
-    image: traefik:v3.2      # Ik heb niet :latest gepakt zodat mijn setup niet onverwachts zal breken bij een update. Dit leid ook tot goeie hygiene.
+    image: traefik:v3.2                                                           # Ik heb niet :latest gepakt zodat mijn setup niet onverwachts zal breken bij een update. Dit leid ook tot goeie hygiene.
     container_name: traefik
-    restart: unless-stopped  # Als mijn server heropstart of traefik crasht, dan start docker hem autmatisch opnieuw op.
+    restart: unless-stopped                                                       # Als mijn server heropstart of traefik crasht, dan start docker hem autmatisch opnieuw op.
     command:
       - "--providers.docker=true"                                                 # Kijk naar docker welke containers er draaien en lees hun labels uit.
       - "--providers.docker.exposedbydefault=false"                               # Dit is een beveiligingsregel. Standaart zet treafik alles op het internet, maar door dit op false te zetten negeert traefik alles behalve containers waar je excpliciet (traefik.enable=true) zet.
@@ -31,14 +31,48 @@ services:
       - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
       - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}"
       - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
-    ports: # De poorten waar het draait
+    ports:                                                                        # De poorten waar het draait
       - "80:80"
       - "443:443"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro  # Traefik luister docker om te zien wanneer containers starten of stoppen (:ro betekent read only).
-      - ./traefik/letsencrypt:/letsencrypt            # Bewaart je SSL-certificaten op je harde schijf
+      - /var/run/docker.sock:/var/run/docker.sock:ro                              # Traefik luister docker om te zien wanneer containers starten of stoppen (:ro betekent read only).
+      - ./traefik/letsencrypt:/letsencrypt                                        # Bewaart je SSL-certificaten op je harde schijf
     networks:
-      - proxy                                         # Treafik aan proxy hangen zpdat hij die verkeer kan doorsturen aan de andere app
+      - proxy                                                                     # Treafik aan proxy hangen zpdat hij die verkeer kan doorsturen aan de andere app
   
+  
+  # 2. Authenticatie (Authelia SSO) Deze blok zorgt ervoor dat je de apps later met 1 regel code kunt beveiligen
+  authelia:
+    image: authelia/authelia:4.38.17
+    container_name: authelia                                           # Dit geeft de draaiende container een vaste naam
+    restart: unless-stopped
+    volumes:
+      - ./authelia:/config                                             # Dit zorgt ervoor dat je authelie configuration.yml en users_databse.yml kan lezen
+    networks:
+      - proxy 
+    labels:
+      - "traefik.enable=true"                                          # Dit zorgt ervoor dat het verkeer hiernaartoe word gestuurd
+      - "traefik.http.routers.authelia.rule=Host(`auth.${DOMAIN}`)" 
+      - "traefik.http.routers.authelia.entrypoints=websecure"          # Zorgt ervoor dat de inlogpagina alleen via https bereikbaar is, nooit onversleuteld via http.
+      - "traefik.http.routers.authelia.tls.certresolver=letsencrypt"   # Laat traefik automatisch een gratis https certificaat aanvragen bij Let's Encrypt voor jou domein
+      - "traefik.http.services.authelia.loadbalancer.server.port=9091" # Authelie draait standaart niet op poort 80 maar op 8081 en hiermee weet traefik bij welke interne poort hij moet aankloppen
+      # Middelware hiermee gaan we andere containers beveiligen
+      - "traefik.http.middlewares.authelia.forwardauth.address=http://authelia:9091/api/authz/forward-auth"
+      - "traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true"
+      - "traefik.http.middlewares.authelia.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Name,Remote-Email"
 
-
+  # 3. Statische setup pagine
+  info-pagina:
+    image: nginx:1.27-alpine
+    container_name: info-pagina
+    restart: unless-stopped
+    volumes:
+      - ./info-pagina/index.html:/usr/share/nginx/html/index.html:ro
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"                                       # Maak deze container zichtbaar voor Traefik
+      - "traefik.http.routers.info.rule=Host(`info.${DOMAIN}`)"     # Koppel dit subdomein eraan
+      - "traefik.http.routers.info.entrypoints=websecure"           # Alleen bereikbaar via HTTPS (443)
+      - "traefik.http.routers.info.tls.certresolver=letsencrypt"    # Vraag automatisch een certificaat aan
+      # - "traefik.http.routers.todo.middlewares=authelia@docker"   # Ik heb dit niet toegevoed zodat u de info pagina direct kunt bekijken zonder in te loggen

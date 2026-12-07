@@ -1,0 +1,8 @@
+users: # Dit zijn de accounts die mogen inloggen
+  student: # De gebruikersnaam
+    disabled: false # Geef je mee of de account actief is
+    displayname: "Student DevOps" # Je weergavenaam
+    password: "$ " # Je wachtwoord, met Argon2-hash
+    email: student@jouwdomein.be
+    groups: # Welke groep er aan mag
+      - admins

@@ -1,0 +1,31 @@
+theme: dark # Geef het een donkere thema
+server:
+  address: "tcp://0.0.0.0:9091" # Laat authelia luisteren op poort 9091
+
+log:
+  level: info # Bepaalt hoeveel meldingen Authelia wegschrijft in docker logs authelia
+
+authentication_backend: # Dit controleerd of je gebruikersnaam en wachtwoord correct zijn
+  file: # Met file zeg je tegen authelia dat hij een simpel bestandje moet gebruiken
+    path: /config/users_database.yml
+
+access_control: # Wie er binnen mag
+  default_policy: two_factor # 2 factor authentication
+  rules:
+    - domain: "*.jouwdomein.be"
+      policy: one_factor
+
+session:
+  secret: "Hey-wat-heb-jij-een-lekere-cookie-daar-zeg-mag-ik-er-1"
+  cookies:
+    - domain: "jouwdomein.be" # Dit zorgt ervoor dat je maar 1 keer moet inloggen
+      authelia_url: "https://auth.jouwdomein.be" # Het adres waarnaar bezoekers worden doorgestuurd zodra ze nog niet zijn ingelogd.
+
+storage:
+  encryption_key: "Hey-mag-is-ook-aan-die-ijsje-likken-ziet-er-wel-lekker-uit-hooooor"
+  local:
+    path: /config/db.sqlite3
+
+notifier:
+  filesystem:
+    filename: /config/notification.txt # Normaal gezien krijg je een mail als je je wachtwoord wil wijzigen maar in deze situatie hebben we geen eigen draaiende mail server dus gebruiken we een .txt
