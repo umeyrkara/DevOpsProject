@@ -1,0 +1,44 @@
+# Netwerkbeveiliging
+networks:
+  proxy: # proxy zorgt ervoor dat je de juiste app op basis van de naam kunt vinden
+    driver: bridge
+  internal:
+    driver: bridge
+    internal: true
+# Permanenete opslag(Zorgt ervoor dat je data niet verdwijnt als je verwijderd/updatet)
+volumes:
+  # Vaste mappen
+  todo_db_data:
+  notities_data:
+  status_data:
+  bestanden_data:
+  db_dumps:
+
+services:
+  # 1. Reverse Proxy (Traefik/Verkeersregelaar)(Hij kijkt naar de subdomeinnaam die je typt en stuurt je zo verder naar de juiste container)
+  traefik:
+    image: traefik:v3.2      # Ik heb niet :latest gepakt zodat mijn setup niet onverwachts zal breken bij een update. Dit leid ook tot goeie hygiene.
+    container_name: traefik
+    restart: unless-stopped  # Als mijn server heropstart of traefik crasht, dan start docker hem autmatisch opnieuw op.
+    command:
+      - "--providers.docker=true"                                                 # Kijk naar docker welke containers er draaien en lees hun labels uit.
+      - "--providers.docker.exposedbydefault=false"                               # Dit is een beveiligingsregel. Standaart zet treafik alles op het internet, maar door dit op false te zetten negeert traefik alles behalve containers waar je excpliciet (traefik.enable=true) zet.
+      - "--entrypoints.web.address=:80"                                           # Dit zegt dat poort 80 onveilig is en stuurt iedereen naar 443 door.
+      - "--entrypoints.web.http.redirections.entryPoint.to=websecure" 
+      - "--entrypoints.web.http.redirections.entryPoint.scheme=https"
+      - "--entrypoints.websecure.address=:443"                                    # De echte hoofdingang voor versleuteld HTTPS-verkeer.
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"             # Regeld automatisch gratis https certificaten
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
+      - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+    ports: # De poorten waar het draait
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro  # Traefik luister docker om te zien wanneer containers starten of stoppen (:ro betekent read only).
+      - ./traefik/letsencrypt:/letsencrypt            # Bewaart je SSL-certificaten op je harde schijf
+    networks:
+      - proxy                                         # Treafik aan proxy hangen zpdat hij die verkeer kan doorsturen aan de andere app
+  
+
+
