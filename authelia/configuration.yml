@@ -16,7 +16,7 @@ access_control: # Wie er binnen mag
       policy: one_factor
 
 session:
-  secret: "Hey-wat-heb-jij-een-lekere-cookie-daar-zeg-mag-ik-er-1"
+  secret: "Hey-wat-heb-jij-een-lekere-cookie-daar-zeg-mag-ik-er-1" # De reden van 32 tekens is omdat het raden van een wachtwoord met 32 tekens bijna onmogelijk is
   cookies:
     - domain: "jouwdomein.be" # Dit zorgt ervoor dat je maar 1 keer moet inloggen
       authelia_url: "https://auth.jouwdomein.be" # Het adres waarnaar bezoekers worden doorgestuurd zodra ze nog niet zijn ingelogd.

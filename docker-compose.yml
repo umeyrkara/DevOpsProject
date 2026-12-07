@@ -40,7 +40,8 @@ services:
     networks:
       - proxy                                                                     # Treafik aan proxy hangen zpdat hij die verkeer kan doorsturen aan de andere app
   
-  
+
+
   # 2. Authenticatie (Authelia SSO) Deze blok zorgt ervoor dat je de apps later met 1 regel code kunt beveiligen
   authelia:
     image: authelia/authelia:4.38.17
@@ -61,7 +62,31 @@ services:
       - "traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true"
       - "traefik.http.middlewares.authelia.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Name,Remote-Email"
 
-  # 3. Statische setup pagine
+
+
+  # 3. Backup Service
+  backup:
+    image: offen/docker-volume-backup:v2.43.2
+    container_name: backup 
+    restart: unless-stopped
+    environment:
+      BACKUP_CRON_EXPRESSION: "0 3 * * *"                    # Dit zegt dat steeds om 03:00 een backup word gedaan
+      BACKUP_FILENAME: "backup-%Y-%m-%dT%H-%M-%S.tar.gz.gpg" # Geef de backups een datum, tijd en naam (backup-2026-12-07T03-00-00.tar.gz.gpg);
+      GPG_PASSPHRASE: ${BACKUP_GPG_PASSPHRASE}               # Versleuteld het archief met mijn geheime wachtwoord uit .env
+      BACKUP_RETENTION_DAYS: "7"                             # Dit gaat automatisch backups die al 7 dagen oud zijn verwijderen
+    volumes:
+      - db_dumps:/backup/db_dumps:ro
+      - notities_data:/backup/notities:ro
+      - status_data:/backup/status:ro
+      - bestanden_data:/backup/bestanden:ro
+      - ./backups:/archive
+      - /var/run/docker.sock:/var/run/docker.sock:ro         # Dit zegt, net voor de backup voer deze commando uit in de database container (exces-pre(pg_dump))
+    networks:
+      - internal                                             # Omdat deze container alleen lokale volumes inpakt heeft hij geen toegang nodig tot het publieke proxy netwerk
+    
+
+
+  # 4. Statische setup pagine
   info-pagina:
     image: nginx:1.27-alpine
     container_name: info-pagina

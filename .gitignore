@@ -1,1 +1,5 @@
 .env
+traefik/letsencrypt/acme.json
+authelia/db.sqlite3
+authelia/notification.txt
+backups/
