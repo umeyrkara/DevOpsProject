@@ -86,18 +86,3 @@ services:
     
 
 
-  # 4. Statische setup pagine
-  info-pagina:
-    image: nginx:1.27-alpine
-    container_name: info-pagina
-    restart: unless-stopped
-    volumes:
-      - ./info-pagina/index.html:/usr/share/nginx/html/index.html:ro
-    networks:
-      - proxy
-    labels:
-      - "traefik.enable=true"                                       # Maak deze container zichtbaar voor Traefik
-      - "traefik.http.routers.info.rule=Host(`info.${DOMAIN}`)"     # Koppel dit subdomein eraan
-      - "traefik.http.routers.info.entrypoints=websecure"           # Alleen bereikbaar via HTTPS (443)
-      - "traefik.http.routers.info.tls.certresolver=letsencrypt"    # Vraag automatisch een certificaat aan
-      # - "traefik.http.routers.todo.middlewares=authelia@docker"   # Ik heb dit niet toegevoed zodat u de info pagina direct kunt bekijken zonder in te loggen
