@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <title>DevOps Self-Hosted Setup</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 820px;
+        margin: 40px auto;
+        padding: 0 20px;
+        line-height: 1.6;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+      h1,
+      h2 {
+        color: #38bdf8;
+      }
+      .card {
+        background: #1e293b;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 10px;
+        border-bottom: 1px solid #334155;
+      }
+      code {
+        background: #0f172a;
+        padding: 2px 6px;
+        border-radius: 4px;
+        color: #38bdf8;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Self-Hosted DevOps Architectuur</h1>
+    <p>
+      Deze server draait 9 Docker-containers achter Traefik met automatische
+      Let's Encrypt HTTPS-certificaten en Single Sign-On via Authelia.
+    </p>
+
+    <div class="card">
+      <h2>Overzicht van de diensten</h2>
+      <table>
+        <tr>
+          <th>Subdomein</th>
+          <th>Dienst</th>
+          <th>Doel</th>
+        </tr>
+        <tr>
+          <td><code>info.*</code></td>
+          <td>Nginx (Statisch)</td>
+          <td>Documentatie en architectuuroverzicht</td>
+        </tr>
+        <tr>
+          <td><code>auth.*</code></td>
+          <td>Authelia</td>
+          <td>Identity Provider (SSO authenticatie)</td>
+        </tr>
+        <tr>
+          <td><code>todo.*</code></td>
+          <td>Eigen Flask App + PostgreSQL</td>
+          <td>Takenlijst voor schooldeadlines</td>
+        </tr>
+        <tr>
+          <td><code>notities.*</code></td>
+          <td>Memos</td>
+          <td>Snelle lesnotities bijhouden</td>
+        </tr>
+        <tr>
+          <td><code>status.*</code></td>
+          <td>Uptime Kuma</td>
+          <td>Monitoring van alle services</td>
+        </tr>
+        <tr>
+          <td><code>bestanden.*</code></td>
+          <td>FileBrowser</td>
+          <td>Persoonlijke cloudopslag</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Beveiliging &amp; Netwerken</h2>
+      <ul>
+        <li>
+          <strong>Netwerkisolatie:</strong> De PostgreSQL-database zit enkel op
+          het interne Docker-netwerk <code>internal</code> en heeft geen
+          publieke poorten.
+        </li>
+        <li>
+          <strong>Authenticatie:</strong> Alle applicaties zijn afgeschermd via
+          de <code>authelia@docker</code> ForwardAuth middleware in Traefik.
+        </li>
+        <li>
+          <strong>Backups:</strong> Elke nacht om 03:00 uur maakt
+          <code>docker-volume-backup</code> een SQL-dump van PostgreSQL en een
+          GPG-versleuteld archief van alle volumes.
+        </li>
+      </ul>
+    </div>
+  </body>
+</html>
