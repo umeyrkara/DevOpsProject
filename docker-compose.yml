@@ -102,6 +102,8 @@ services:
       - "traefik.http.routers.info.tls.certresolver=letsencrypt"    # Vraag automatisch een certificaat aan
       # - "traefik.http.routers.todo.middlewares=authelia@docker"   # Ik heb dit niet toegevoed zodat u de info pagina direct kunt bekijken zonder in te loggen
   
+
+
   # 5. Eigen applicatie (Todolijst)
   todo-app:
     build: ./todo-app                  
@@ -125,6 +127,8 @@ services:
       - "traefik.http.routers.todo.middlewares=authelia@docker"     # Beveiligd met Authelia login!
       - "traefik.http.services.todo.loadbalancer.server.port=5000"  # Flask draait intern op poort 5000
 
+
+
   # 6. Database voor eigen applicatie (Niet publiek)
   todo-db:
     image: postgres:16-alpine
@@ -142,3 +146,22 @@ services:
     labels:
       # Maakt automatisch een schone SQL-dump vlak voor de backup-container om 03:00 draait
       - "docker-volume-backup.exec-pre=pg_dump -U ${TODO_DB_USER} ${TODO_DB_NAME} > /dumps/todo_backup.sql"
+  
+
+
+  # 7. EXTRA DIENST 1: Notities voor de les (Memos)
+  notities:
+    image: neosmemo/memos:0.22.5                                       # Lichtgewicht open-source notitie-app (vaste versie)
+    container_name: notities
+    restart: unless-stopped
+    volumes:
+      - notities_data:/var/opt/memos                                   # Bewaart alle notities en de ingebouwde SQLite-database permanent
+    networks:
+      - proxy                                                          # Alleen proxy nodig, want Memos heeft geen aparte database-container
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.notities.rule=Host(`notities.${DOMAIN}`)"
+      - "traefik.http.routers.notities.entrypoints=websecure"
+      - "traefik.http.routers.notities.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.notities.middlewares=authelia@docker"    # Alleen toegankelijk nadat je bent ingelogd via Authelia
+      - "traefik.http.services.notities.loadbalancer.server.port=5230" # Memos draait intern in de container op poort 5230
