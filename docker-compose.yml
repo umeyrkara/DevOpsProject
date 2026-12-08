@@ -101,3 +101,44 @@ services:
       - "traefik.http.routers.info.entrypoints=websecure"           # Alleen bereikbaar via HTTPS (443)
       - "traefik.http.routers.info.tls.certresolver=letsencrypt"    # Vraag automatisch een certificaat aan
       # - "traefik.http.routers.todo.middlewares=authelia@docker"   # Ik heb dit niet toegevoed zodat u de info pagina direct kunt bekijken zonder in te loggen
+  
+  # 5. Eigen applicatie (Todolijst)
+  todo-app:
+    build: ./todo-app                  
+    container_name: todo-app
+    restart: unless-stopped
+    environment:
+      DB_HOST: todo-db                                              # Vindt de database op containernaam via het internal netwerk
+      DB_NAME: ${TODO_DB_NAME}
+      DB_USER: ${TODO_DB_USER}
+      DB_PASSWORD: ${TODO_DB_PASSWORD}
+    depends_on:
+      - todo-db                                                     # Wacht met starten tot de database-container bestaat
+    networks:
+      - proxy                                                       # Nodig zodat Traefik verkeer kan doorsturen
+      - internal                                                    # Nodig om met todo-db te kunnen praten
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.todo.rule=Host(`todo.${DOMAIN}`)"
+      - "traefik.http.routers.todo.entrypoints=websecure"
+      - "traefik.http.routers.todo.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.todo.middlewares=authelia@docker"     # Beveiligd met Authelia login!
+      - "traefik.http.services.todo.loadbalancer.server.port=5000"  # Flask draait intern op poort 5000
+
+  # 6. Database voor eigen applicatie (Niet publiek)
+  todo-db:
+    image: postgres:16-alpine
+    container_name: todo-db
+    restart: unless-stopped
+    environment:                                                    # Gegevens die we meegeven van buiten op het momment dat het opstart
+      POSTGRES_DB: ${TODO_DB_NAME}
+      POSTGRES_USER: ${TODO_DB_USER}
+      POSTGRES_PASSWORD: ${TODO_DB_PASSWORD}
+    volumes:
+      - todo_db_data:/var/lib/postgresql/data                       # Bewaart alle taken permanent op de schijf
+      - db_dumps:/dumps                                             # Gedeelde map voor de nachtelijke SQL-dump
+    networks:
+      - internal                                                    # Alleen internal: onbereikbaar vanaf internet!
+    labels:
+      # Maakt automatisch een schone SQL-dump vlak voor de backup-container om 03:00 draait
+      - "docker-volume-backup.exec-pre=pg_dump -U ${TODO_DB_USER} ${TODO_DB_NAME} > /dumps/todo_backup.sql"
