@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mijn School Takenlijst</title>
+    <link rel="stylesheet" href="/index.css" />
+  </head>
+  <body>
+    <h1>Takenlijst van {{USER}}</h1>
+    <form class="add" method="POST" action="/add">
+      <input
+        type="text"
+        name="title"
+        placeholder="Nieuwe taak of deadline..."
+        required
+      />
+      <button type="submit">Toevoegen</button>
+    </form>
+    <ul>
+      {{TODOS}}
+    </ul>
+  </body>
+</html>

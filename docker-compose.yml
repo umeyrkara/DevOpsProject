@@ -87,13 +87,13 @@ services:
     
 
 
-  # 4. Statische setup pagine
+  # 4. Statische setup pagine (info pagina)
   info-pagina:
     image: nginx:1.27-alpine
     container_name: info-pagina
     restart: unless-stopped
     volumes:
-      - ./info-pagina/index.html:/usr/share/nginx/html/index.html:ro
+      - ./info-pagina:/usr/share/nginx/html:ro
     networks:
       - proxy
     labels:

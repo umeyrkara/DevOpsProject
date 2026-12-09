@@ -1,7 +1,12 @@
 const express = require("express");
 const { Pool } = require("pg");
+const fs = require("fs");
+const path = require("path");
 
 const app = express();
+
+// Laad het losse HTML-sjabloon in
+const htmlTemplate = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 
 // Middleware om formulierdata (POST requests) uit te lezen
 app.use(express.urlencoded({ extended: true }));
@@ -34,7 +39,7 @@ async function initDb() {
   throw new Error("Kon geen verbinding maken met de database.");
 }
 
-// Voorkomt HTML-injectie (vergelijkbaar met Jinja2 auto-escaping in Flask)
+// Voorkomt HTML-injectie (XSS-beveiliging)
 function escapeHtml(text) {
   return String(text)
     .replace(/&/g, "&amp;")
@@ -51,44 +56,22 @@ function renderHtml(todos, user) {
       <li>
         <span class="${todo.done ? "done" : ""}">${escapeHtml(todo.title)}</span>
         <div>
-          <a href="/toggle/${todo.id}" style="color:#4ade80;">✓</a>
+          <a class="toggle" href="/toggle/${todo.id}">✓</a>
           <a href="/delete/${todo.id}">✕</a>
         </div>
       </li>`
     )
     .join("");
 
-  return `
-<!doctype html>
-<html lang="nl">
-<head>
-  <meta charset="utf-8">
-  <title>Mijn School Takenlijst</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 40px auto; padding: 0 20px; background: #0f172a; color: #f8fafc; }
-    h1 { color: #38bdf8; }
-    form.add { display: flex; gap: 10px; margin-bottom: 24px; }
-    input[type="text"] { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: white; }
-    button { padding: 10px 16px; border-radius: 6px; border: none; background: #38bdf8; color: #0f172a; font-weight: bold; cursor: pointer; }
-    ul { list-style: none; padding: 0; }
-    li { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 12px; margin-bottom: 8px; border-radius: 6px; }
-    .done { text-decoration: line-through; color: #94a3b8; }
-    a { color: #f87171; text-decoration: none; margin-left: 12px; }
-  </style>
-</head>
-<body>
-  <h1>Takenlijst van ${escapeHtml(user)}</h1>
-  <form class="add" method="POST" action="/add">
-    <input type="text" name="title" placeholder="Nieuwe taak of deadline..." required>
-    <button type="submit">Toevoegen</button>
-  </form>
-  <ul>
-    ${todoItems}
-  </ul>
-</body>
-</html>
-  `;
+  return htmlTemplate
+    .replace("{{USER}}", () => escapeHtml(user))
+    .replace("{{TODOS}}", () => todoItems);
 }
+
+// Stuur het losse CSS-bestand mee wanneer de browser erom vraagt
+app.get("/index.css", (req, res) => {
+  res.sendFile(path.join(__dirname, "index.css"));
+});
 
 // Routes
 app.get("/", async (req, res) => {
