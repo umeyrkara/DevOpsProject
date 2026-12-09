@@ -81,6 +81,7 @@ services:
       - bestanden_data:/backup/bestanden:ro
       - ./backups:/archive
       - /var/run/docker.sock:/var/run/docker.sock:ro         # Dit zegt, net voor de backup voer deze commando uit in de database container (exces-pre(pg_dump))
+      - uptime_kuma_data:/backup/uptime_kuma_data:ro         # Hiermee worden monitoring instellingen elke nacht mee opgeslagen
     networks:
       - internal                                             # Omdat deze container alleen lokale volumes inpakt heeft hij geen toegang nodig tot het publieke proxy netwerk
     
@@ -129,7 +130,7 @@ services:
 
 
 
-  # 6. Database voor eigen applicatie (Niet publiek)
+  # 6. Database voor eigen applicatie
   todo-db:
     image: postgres:16-alpine
     container_name: todo-db
@@ -149,7 +150,7 @@ services:
   
 
 
-  # 7. EXTRA DIENST 1: Notities voor de les (Memos)
+  # 7. Notities voor de les (Memos)
   notities:
     image: neosmemo/memos:0.22.5                                       # Lichtgewicht open-source notitie-app (vaste versie)
     container_name: notities
@@ -165,3 +166,22 @@ services:
       - "traefik.http.routers.notities.tls.certresolver=letsencrypt"
       - "traefik.http.routers.notities.middlewares=authelia@docker"    # Alleen toegankelijk nadat je bent ingelogd via Authelia
       - "traefik.http.services.notities.loadbalancer.server.port=5230" # Memos draait intern in de container op poort 5230
+
+
+
+  # 8. Monitoring dashboard (Uptime Kuma, Dashboard dat controleert of al je websites online zijn);
+  status:
+    image: louislam/uptime-kuma:1.23.15                              
+    container_name: status
+    restart: unless-stopped
+    volumes:
+      - uptime_kuma_data:/app/data                                   # Bewaart je monitors en instellingen permanent
+    networks:
+      - proxy                                                        # Alleen proxy nodig (heeft een ingebouwde SQLite-database)
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.status.rule=Host(`status.${DOMAIN}`)"
+      - "traefik.http.routers.status.entrypoints=websecure"
+      - "traefik.http.routers.status.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.status.middlewares=authelia@docker"    # Beveiligd achter Authelia SSO
+      - "traefik.http.services.status.loadbalancer.server.port=3001" # Uptime Kuma draait intern op poort 3001
