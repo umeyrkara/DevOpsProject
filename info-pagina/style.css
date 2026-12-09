@@ -1,0 +1,126 @@
+:root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --border: #334155;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --green: #4ade80;
+        --amber: #fbbf24;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 40px 20px;
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 24px;
+        margin-bottom: 32px;
+      }
+      h1 {
+        color: var(--accent);
+        margin: 0 0 8px 0;
+        font-size: 1.9rem;
+      }
+      h2 {
+        color: var(--accent);
+        font-size: 1.3rem;
+        margin-top: 36px;
+      }
+      p.subtitle {
+        color: var(--muted);
+        margin: 0;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+      }
+      .badge-sso {
+        background: rgba(74, 222, 128, 0.15);
+        color: var(--green);
+      }
+      .badge-public {
+        background: rgba(56, 189, 248, 0.15);
+        color: var(--accent);
+      }
+      .badge-private {
+        background: rgba(251, 191, 36, 0.15);
+        color: var(--amber);
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+        margin-top: 16px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 18px;
+      }
+      .card h3 {
+        margin: 0 0 6px 0;
+        font-size: 1.05rem;
+      }
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .card a.btn {
+        display: inline-block;
+        margin-top: 12px;
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+      .card a.btn:hover {
+        text-decoration: underline;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 16px;
+        background: var(--card);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.92rem;
+      }
+      th {
+        color: var(--accent);
+        background: rgba(15, 23, 42, 0.5);
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      code {
+        background: rgba(15, 23, 42, 0.7);
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        color: #e2e8f0;
+      }
