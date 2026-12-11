@@ -19,6 +19,7 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD,
   waitForConnections: true,
   connectionLimit: 10,
+  allowPublicKeyRetrieval: true, // MySQL 8.4 zonder TLS: sleutel ophalen toestaan
 });
 
 // Wacht tot de database klaar is en maak de tabel aan (max. 10 pogingen)
@@ -35,6 +36,7 @@ async function initDb() {
       console.log("MySQL verbonden en tabel gecontroleerd.");
       return;
     } catch (err) {
+      console.error(`Poging ${i + 1} mislukt:`, err.code, err.message);
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   }
@@ -77,15 +79,20 @@ app.get("/style.css", (req, res) => {
 
 // Routes
 app.get("/", async (req, res) => {
-  const user = req.get("Remote-User") || "Student";
-  const result = await pool.query("SELECT id, title, done FROM todos ORDER BY id DESC;");
-  res.send(renderHtml(result.rows, user));
+  try {
+    const user = req.get("Remote-User") || "Student";
+    const [rows] = await pool.query("SELECT id, title, done FROM todos ORDER BY id DESC;");
+    res.send(renderHtml(rows, user));
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Databasefout");
+  }
 });
 
 app.post("/add", async (req, res) => {
   const title = (req.body.title || "").trim();
   if (title) {
-    await pool.query("INSERT INTO todos (title) VALUES ($1);", [title]);
+    await pool.query("INSERT INTO todos (title) VALUES (?);", [title]);
   }
   res.redirect("/");
 });

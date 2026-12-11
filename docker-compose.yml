@@ -103,7 +103,7 @@ services:
   
 
 
-  # 5. Eigen applicatie (Todolijst)
+  # 5. Eigen applicatie (Todolijst) labo 5 7 9 voor de oplossing van bad gateway
   todo-app:
     build: ./todo-app                  
     container_name: todo-app
