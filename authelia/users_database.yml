@@ -2,7 +2,7 @@ users: # Dit zijn de accounts die mogen inloggen
   student: # De gebruikersnaam
     disabled: false # Geef je mee of de account actief is
     displayname: "Student DevOps" # Je weergavenaam
-    password: "$ " # Je wachtwoord, met Argon2-hash
+    password: "$argon2id$v=19$m=65536,t=3,p=4$bMIr84udgPL78FGZyo1p/A$23CAlkCgshSkwjBc7PTyZ+4mqgyORV7T4dieIZZbMs4" # Je wachtwoord, met Argon2-hash 'kara-umeyr@kikkerpadman'
     email: student@jouwdomein.be
     groups: # Welke groep er aan mag
       - admins

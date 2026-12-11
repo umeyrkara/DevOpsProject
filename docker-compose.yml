@@ -10,14 +10,13 @@ volumes:
   # Vaste mappen
   todo_db_data:
   notities_data:
-  status_data:
-  bestanden_data:
+  uptime_kuma_data:
   db_dumps:
 
 services:
   # 1. Reverse Proxy (Traefik/Verkeersregelaar)(Hij kijkt naar de subdomeinnaam die je typt en stuurt je zo verder naar de juiste container)
   traefik:
-    image: traefik:v3.2                                                           # Ik heb niet :latest gepakt zodat mijn setup niet onverwachts zal breken bij een update. Dit leid ook tot goeie hygiene.
+    image: traefik:v3.6                                                           # Ik heb niet :latest gepakt zodat mijn setup niet onverwachts zal breken bij een update. Dit leid ook tot goeie hygiene.
     container_name: traefik
     restart: unless-stopped                                                       # Als mijn server heropstart of traefik crasht, dan start docker hem autmatisch opnieuw op.
     command:
@@ -77,11 +76,9 @@ services:
     volumes:
       - db_dumps:/backup/db_dumps:ro
       - notities_data:/backup/notities:ro
-      - status_data:/backup/status:ro
-      - bestanden_data:/backup/bestanden:ro
+      - uptime_kuma_data:/backup/uptime_kuma_data:ro         # Hiermee worden monitoring instellingen elke nacht mee opgeslagen
       - ./backups:/archive
       - /var/run/docker.sock:/var/run/docker.sock:ro         # Dit zegt, net voor de backup voer deze commando uit in de database container (exces-pre(pg_dump))
-      - uptime_kuma_data:/backup/uptime_kuma_data:ro         # Hiermee worden monitoring instellingen elke nacht mee opgeslagen
     networks:
       - internal                                             # Omdat deze container alleen lokale volumes inpakt heeft hij geen toegang nodig tot het publieke proxy netwerk
     
@@ -101,6 +98,7 @@ services:
       - "traefik.http.routers.info.rule=Host(`info.${DOMAIN}`)"     # Koppel dit subdomein eraan
       - "traefik.http.routers.info.entrypoints=websecure"           # Alleen bereikbaar via HTTPS (443)
       - "traefik.http.routers.info.tls.certresolver=letsencrypt"    # Vraag automatisch een certificaat aan
+      - "traefik.http.services.info.loadbalancer.server.port=80"
       # - "traefik.http.routers.todo.middlewares=authelia@docker"   # Ik heb dit niet toegevoed zodat u de info pagina direct kunt bekijken zonder in te loggen
   
 
@@ -116,12 +114,14 @@ services:
       DB_USER: ${TODO_DB_USER}
       DB_PASSWORD: ${TODO_DB_PASSWORD}
     depends_on:
-      - todo-db                                                     # Wacht met starten tot de database-container bestaat
+      todo-db:
+        condition: service_healthy                                                    # Wacht met starten tot de database-container bestaat
     networks:
       - proxy                                                       # Nodig zodat Traefik verkeer kan doorsturen
       - internal                                                    # Nodig om met todo-db te kunnen praten
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=devopsproject_proxy"
       - "traefik.http.routers.todo.rule=Host(`todo.${DOMAIN}`)"
       - "traefik.http.routers.todo.entrypoints=websecure"
       - "traefik.http.routers.todo.tls.certresolver=letsencrypt"
@@ -132,21 +132,27 @@ services:
 
   # 6. Database voor eigen applicatie
   todo-db:
-    image: postgres:16-alpine
+    image: mysql:8.4
     container_name: todo-db
     restart: unless-stopped
     environment:                                                    # Gegevens die we meegeven van buiten op het momment dat het opstart
-      POSTGRES_DB: ${TODO_DB_NAME}
-      POSTGRES_USER: ${TODO_DB_USER}
-      POSTGRES_PASSWORD: ${TODO_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${TODO_DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${TODO_DB_NAME}
+      MYSQL_USER: ${TODO_DB_USER}
+      MYSQL_PASSWORD: ${TODO_DB_PASSWORD}
     volumes:
-      - todo_db_data:/var/lib/postgresql/data                       # Bewaart alle taken permanent op de schijf
+      - todo_db_data:/var/lib/mysql                   # Bewaart alle taken permanent op de schijf
       - db_dumps:/dumps                                             # Gedeelde map voor de nachtelijke SQL-dump
     networks:
       - internal                                                    # Alleen internal: onbereikbaar vanaf internet!
     labels:
       # Maakt automatisch een schone SQL-dump vlak voor de backup-container om 03:00 draait
-      - "docker-volume-backup.exec-pre=pg_dump -U ${TODO_DB_USER} ${TODO_DB_NAME} > /dumps/todo_backup.sql"
+      - "docker-volume-backup.exec-pre=mysqldump --no-tablespaces -u ${TODO_DB_USER} -p${TODO_DB_PASSWORD} ${TODO_DB_NAME} > /dumps/todo_backup.sql"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${TODO_DB_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
   
 
 

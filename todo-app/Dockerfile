@@ -10,7 +10,7 @@ COPY package.json .
 RUN npm install --omit=dev
 
 # Kopieer app.js naar app
-COPY app.js index.html index.css ./
+COPY app.js index.html style.css ./
 
 # Werk op poort 5000
 EXPOSE 5000

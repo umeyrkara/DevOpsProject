@@ -1,13 +1,13 @@
 {
   "name": "school-takenlijst",
   "version": "1.0.0",
-  "description": "Takenlijst app in Node.js met Express en PostgreSQL",
+  "description": "Takenlijst app in Node.js met Express en MySQL",
   "main": "app.js",
   "scripts": {
     "start": "node app.js"
   },
   "dependencies": { 
     "express": "^4.21.0",
-    "pg": "^8.13.0"
+    "mysql2": "^3.11.0"
   }
 }

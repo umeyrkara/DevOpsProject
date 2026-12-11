@@ -29,3 +29,7 @@ storage:
 notifier:
   filesystem:
     filename: /config/notification.txt # Normaal gezien krijg je een mail als je je wachtwoord wil wijzigen maar in deze situatie hebben we geen eigen draaiende mail server dus gebruiken we een .txt
+
+identity_validation:
+  reset_password:
+    jwt_secret: "KkRTIA6Oci1bj8r7oTm8wnVEWVib8XEKu02vHOFFlld"
