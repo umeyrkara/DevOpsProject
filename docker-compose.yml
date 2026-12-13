@@ -22,20 +22,30 @@ services:
     command:
       - "--providers.docker=true"                                                 # Kijk naar docker welke containers er draaien en lees hun labels uit.
       - "--providers.docker.exposedbydefault=false"                               # Dit is een beveiligingsregel. Standaart zet treafik alles op het internet, maar door dit op false te zetten negeert traefik alles behalve containers waar je excpliciet (traefik.enable=true) zet.
+      - "--providers.docker.network=devopsproject_proxy"
       - "--entrypoints.web.address=:80"                                           # Dit zegt dat poort 80 onveilig is en stuurt iedereen naar 443 door.
-      - "--entrypoints.web.http.redirections.entryPoint.to=websecure" 
-      - "--entrypoints.web.http.redirections.entryPoint.scheme=https"
-      - "--entrypoints.websecure.address=:443"                                    # De echte hoofdingang voor versleuteld HTTPS-verkeer.
-      - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"             # Regeld automatisch gratis https certificaten
-      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
-      - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}"
-      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+      - "--entrypoints.web.forwardedHeaders.insecure=true"
+      #Tailscale funnel neemt dit over
+      #- "--entrypoints.web.http.redirections.entryPoint.to=websecure"
+      #- "--entrypoints.web.http.redirections.entryPoint.scheme=https"   
+      #- "--entrypoints.websecure.address=:443"                                   # De echte hoofdingang voor versleuteld HTTPS-verkeer.
+      #- "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"            # Regeld automatisch gratis https certificaten
+      #- "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"   
+      #- "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}"         
+      #- "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"      
+      - "--entrypoints.notities.address=:8081"
+      - "--entrypoints.notities.forwardedHeaders.insecure=true"
+      - "--entrypoints.status.address=:8082"
+      - "--entrypoints.status.forwardedHeaders.insecure=true"
     ports:                                                                        # De poorten waar het draait
       - "80:80"
-      - "443:443"
+      #- "443:443"   #Tailscale funnel neemt dit over
+      - "8081:8081"
+      - "8082:8082"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro                              # Traefik luister docker om te zien wanneer containers starten of stoppen (:ro betekent read only).
-      - ./traefik/letsencrypt:/letsencrypt                                        # Bewaart je SSL-certificaten op je harde schijf
+      #Tailscale funnel neemt dit over
+      #- ./traefik/letsencrypt:/letsencrypt                                       # Bewaart je SSL-certificaten op je harde schijf
     networks:
       - proxy                                                                     # Treafik aan proxy hangen zpdat hij die verkeer kan doorsturen aan de andere app
   
@@ -50,17 +60,27 @@ services:
       - ./authelia:/config                                             # Dit zorgt ervoor dat je authelie configuration.yml en users_databse.yml kan lezen
     networks:
       - proxy 
-    labels:
-      - "traefik.enable=true"                                          # Dit zorgt ervoor dat het verkeer hiernaartoe word gestuurd
-      - "traefik.http.routers.authelia.rule=Host(`auth.${DOMAIN}`)" 
-      - "traefik.http.routers.authelia.entrypoints=websecure"          # Zorgt ervoor dat de inlogpagina alleen via https bereikbaar is, nooit onversleuteld via http.
-      - "traefik.http.routers.authelia.tls.certresolver=letsencrypt"   # Laat traefik automatisch een gratis https certificaat aanvragen bij Let's Encrypt voor jou domein
-      - "traefik.http.services.authelia.loadbalancer.server.port=9091" # Authelie draait standaart niet op poort 80 maar op 8081 en hiermee weet traefik bij welke interne poort hij moet aankloppen
+    #labels:
+      #- "traefik.enable=true"                                          # Dit zorgt ervoor dat het verkeer hiernaartoe word gestuurd
+      #- "traefik.http.routers.authelia.rule=Host(`auth.${DOMAIN}`)" 
+      #- "traefik.http.routers.authelia.entrypoints=websecure"          # Zorgt ervoor dat de inlogpagina alleen via https bereikbaar is, nooit onversleuteld via http.
+      #- "traefik.http.routers.authelia.tls.certresolver=letsencrypt"   # Laat traefik automatisch een gratis https certificaat aanvragen bij Let's Encrypt voor jou domein
+      #- "traefik.http.services.authelia.loadbalancer.server.port=9091" # Authelie draait standaart niet op poort 80 maar op 8081 en hiermee weet traefik bij welke interne poort hij moet aankloppen
       # Middelware hiermee gaan we andere containers beveiligen
-      - "traefik.http.middlewares.authelia.forwardauth.address=http://authelia:9091/api/authz/forward-auth"
-      - "traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true"
+      #- "traefik.http.middlewares.authelia.forwardauth.address=http://authelia:9091/api/authz/forward-auth"
+      #- "traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true"
+      #- "traefik.http.middlewares.authelia.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Name,Remote-Email"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.middlewares.authelia.forwardauth.address=http://authelia:9091/auth/api/authz/forward-auth"
       - "traefik.http.middlewares.authelia.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Name,Remote-Email"
-
+      - "traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true"
+      - "traefik.http.middlewares.authelia-slash.redirectregex.regex=^https?://([^/]+)/auth$$"
+      - "traefik.http.middlewares.authelia-slash.redirectregex.replacement=https://$${1}/auth/"
+      - "traefik.http.routers.authelia.rule=PathPrefix(`/auth`)"
+      - "traefik.http.routers.authelia.entrypoints=web"
+      - "traefik.http.routers.authelia.middlewares=authelia-slash@docker"
+      - "traefik.http.services.authelia.loadbalancer.server.port=9091"
 
 
   # 3. Backup Service
@@ -94,16 +114,14 @@ services:
     networks:
       - proxy
     labels:
-      - "traefik.enable=true"                                       # Maak deze container zichtbaar voor Traefik
-      - "traefik.http.routers.info.rule=Host(`info.${DOMAIN}`)"     # Koppel dit subdomein eraan
-      - "traefik.http.routers.info.entrypoints=websecure"           # Alleen bereikbaar via HTTPS (443)
-      - "traefik.http.routers.info.tls.certresolver=letsencrypt"    # Vraag automatisch een certificaat aan
+      - "traefik.enable=true"
+      - "traefik.http.routers.info.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.info.priority=1"
+      - "traefik.http.routers.info.entrypoints=web"
       - "traefik.http.services.info.loadbalancer.server.port=80"
-      # - "traefik.http.routers.todo.middlewares=authelia@docker"   # Ik heb dit niet toegevoed zodat u de info pagina direct kunt bekijken zonder in te loggen
-  
 
 
-  # 5. Eigen applicatie (Todolijst) labo 5 7 9 voor de oplossing van bad gateway
+  # 5. Eigen applicatie (Todolijst)
   todo-app:
     build: ./todo-app                  
     container_name: todo-app
@@ -115,19 +133,18 @@ services:
       DB_PASSWORD: ${TODO_DB_PASSWORD}
     depends_on:
       todo-db:
-        condition: service_healthy                                                    # Wacht met starten tot de database-container bestaat
+        condition: service_healthy                                  # Wacht met starten tot de database-container bestaat
     networks:
       - proxy                                                       # Nodig zodat Traefik verkeer kan doorsturen
       - internal                                                    # Nodig om met todo-db te kunnen praten
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=devopsproject_proxy"
-      - "traefik.http.routers.todo.rule=Host(`todo.${DOMAIN}`)"
-      - "traefik.http.routers.todo.entrypoints=websecure"
-      - "traefik.http.routers.todo.tls.certresolver=letsencrypt"
+      #- "traefik.http.middlewares.todo-strip.stripprefix.prefixes=/todo"
+      - "traefik.http.routers.todo.rule=PathPrefix(`/todo`)"
+      - "traefik.http.routers.todo.entrypoints=web"
       - "traefik.http.routers.todo.middlewares=authelia@docker"     # Beveiligd met Authelia login!
       - "traefik.http.services.todo.loadbalancer.server.port=5000"  # Flask draait intern op poort 5000
-
 
 
   # 6. Database voor eigen applicatie
@@ -141,7 +158,7 @@ services:
       MYSQL_USER: ${TODO_DB_USER}
       MYSQL_PASSWORD: ${TODO_DB_PASSWORD}
     volumes:
-      - todo_db_data:/var/lib/mysql                   # Bewaart alle taken permanent op de schijf
+      - todo_db_data:/var/lib/mysql                                 # Bewaart alle taken permanent op de schijf
       - db_dumps:/dumps                                             # Gedeelde map voor de nachtelijke SQL-dump
     networks:
       - internal                                                    # Alleen internal: onbereikbaar vanaf internet!
@@ -167,12 +184,10 @@ services:
       - proxy                                                          # Alleen proxy nodig, want Memos heeft geen aparte database-container
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.notities.rule=Host(`notities.${DOMAIN}`)"
-      - "traefik.http.routers.notities.entrypoints=websecure"
-      - "traefik.http.routers.notities.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.notities.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.notities.entrypoints=notities"
       - "traefik.http.routers.notities.middlewares=authelia@docker"    # Alleen toegankelijk nadat je bent ingelogd via Authelia
       - "traefik.http.services.notities.loadbalancer.server.port=5230" # Memos draait intern in de container op poort 5230
-
 
 
   # 8. Monitoring dashboard (Uptime Kuma, Dashboard dat controleert of al je websites online zijn);
@@ -186,8 +201,7 @@ services:
       - proxy                                                        # Alleen proxy nodig (heeft een ingebouwde SQLite-database)
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.status.rule=Host(`status.${DOMAIN}`)"
-      - "traefik.http.routers.status.entrypoints=websecure"
-      - "traefik.http.routers.status.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.status.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.status.entrypoints=status"
       - "traefik.http.routers.status.middlewares=authelia@docker"    # Beveiligd achter Authelia SSO
       - "traefik.http.services.status.loadbalancer.server.port=3001" # Uptime Kuma draait intern op poort 3001

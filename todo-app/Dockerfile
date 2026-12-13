@@ -6,7 +6,7 @@ WORKDIR /app
 # Kopieer package.json naar app
 COPY package.json .
 
-# Installeer Express en PostgreSQL-driver
+# Installeer Express en MySQL-driver
 RUN npm install --omit=dev
 
 # Kopieer app.js naar app

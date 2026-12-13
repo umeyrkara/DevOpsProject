@@ -1,6 +1,6 @@
 theme: dark # Geef het een donkere thema
 server:
-  address: "tcp://0.0.0.0:9091" # Laat authelia luisteren op poort 9091
+  address: "tcp://0.0.0.0:9091/auth" # Laat authelia luisteren op poort 9091
 
 log:
   level: info # Bepaalt hoeveel meldingen Authelia wegschrijft in docker logs authelia
@@ -12,14 +12,14 @@ authentication_backend: # Dit controleerd of je gebruikersnaam en wachtwoord cor
 access_control: # Wie er binnen mag
   default_policy: two_factor # 2 factor authentication
   rules:
-    - domain: "*.jouwdomein.be"
+    - domain: "umeyr.tailb93d7a.ts.net"
       policy: one_factor
 
 session:
   secret: "Hey-wat-heb-jij-een-lekere-cookie-daar-zeg-mag-ik-er-1" # De reden van 32 tekens is omdat het raden van een wachtwoord met 32 tekens bijna onmogelijk is
   cookies:
-    - domain: "jouwdomein.be" # Dit zorgt ervoor dat je maar 1 keer moet inloggen
-      authelia_url: "https://auth.jouwdomein.be" # Het adres waarnaar bezoekers worden doorgestuurd zodra ze nog niet zijn ingelogd.
+    - domain: "umeyr.tailb93d7a.ts.net" # Dit zorgt ervoor dat je maar 1 keer moet inloggen
+      authelia_url: "https://umeyr.tailb93d7a.ts.net/auth" # Het adres waarnaar bezoekers worden doorgestuurd zodra ze nog niet zijn ingelogd.
 
 storage:
   encryption_key: "Hey-mag-is-ook-aan-die-ijsje-likken-ziet-er-wel-lekker-uit-hooooor"
