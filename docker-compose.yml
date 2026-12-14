@@ -97,6 +97,7 @@ services:
       - db_dumps:/backup/db_dumps:ro
       - notities_data:/backup/notities:ro
       - uptime_kuma_data:/backup/uptime_kuma_data:ro         # Hiermee worden monitoring instellingen elke nacht mee opgeslagen
+      - ./authelia:/backup/authelia:ro
       - ./backups:/archive
       - /var/run/docker.sock:/var/run/docker.sock:ro         # Dit zegt, net voor de backup voer deze commando uit in de database container (exces-pre(pg_dump))
     networks:
@@ -164,7 +165,7 @@ services:
       - internal                                                    # Alleen internal: onbereikbaar vanaf internet!
     labels:
       # Maakt automatisch een schone SQL-dump vlak voor de backup-container om 03:00 draait
-      - "docker-volume-backup.exec-pre=mysqldump --no-tablespaces -u ${TODO_DB_USER} -p${TODO_DB_PASSWORD} ${TODO_DB_NAME} > /dumps/todo_backup.sql"
+      - "docker-volume-backup.archive-pre=/bin/sh -c 'mysqldump --no-tablespaces -u $$MYSQL_USER -p$$MYSQL_PASSWORD $$MYSQL_DATABASE > /dumps/todo_backup.sql'"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${TODO_DB_ROOT_PASSWORD}"]
       interval: 5s

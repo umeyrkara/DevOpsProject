@@ -147,56 +147,249 @@
       </tbody>
     </table>
 
-    <h2>3. Beveiliging & Beheer</h2>
-    <div class="grid">
-      <div class="card">
-        <h3>Netwerkscheiding</h3>
-        <p>
-          Alleen <code>traefik</code> luistert op poort 80, 8081 en 8082. De
-          database (<code>todo-db</code>) zit uitsluitend op het
-          <code>internal</code>-netwerk.
-        </p>
-      </div>
-      <div class="card">
-        <h3>Versleutelde Backups</h3>
-        <p>
-          Elke nacht om 03:00 maakt <code>todo-db</code> eerst een consistente
-          <code>mysqldump</code>, waarna alle volumes versleuteld worden
-          opgeslagen.
-        </p>
-      </div>
-      <div class="card">
-        <h3>Git & CI/CD Hygiëne</h3>
-        <p>
-          Geheimen staan in <code>.env</code> (genegeerd via
-          <code>.gitignore</code>), met een schoon
-          <code>.env.example</code>-sjabloon en automatische deployment via
-          GitHub Actions.
-        </p>
-      </div>
-      <div class="card">
-        <h3>Toegangsbeheer</h3>
-        <p>
-          Authelia controleert de login voor de Todo-app, notities en
-          monitoring. Wachtwoorden worden als <code>Argon2</code>-hash bewaard.
-        </p>
-      </div>
-      <div class="card">
-        <h3>Traefik-beveiliging</h3>
-        <p>
-          Containers worden alleen gepubliceerd met
-          <code>traefik.enable=true</code>. De Docker-socket is
-          <code>read-only</code> gemount.
-        </p>
-      </div>
-      <div class="card">
-        <h3>Vaste versies</h3>
-        <p>
-          De images gebruiken een vaste versie in plaats van
-          <code>latest</code>, zodat een update de omgeving niet onverwacht
-          breekt.
-        </p>
-      </div>
-    </div>
+    <h1>Diensten</h1>
+
+    <h2>Traefik</h2>
+    <h3>Algemeen doel</h3>
+    <p>
+      Traefik is een reverse proxy: hij ontvangt alle verzoeken en stuurt ze
+      door naar de juiste container.
+    </p>
+    <h3>Motivatie</h3>
+    <p>
+      Ik koos Traefik omdat de routering via labels bij elke service in
+      <code>docker-compose.yml</code> staat.
+    </p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>
+        <code>exposedbydefault=false</code>: alleen containers met
+        <code>traefik.enable=true</code> worden bereikbaar.
+      </li>
+      <li>
+        Drie entrypoints: <code>web</code> (80, met routering op pad),
+        <code>notities</code> (8081) en <code>status</code> (8082).
+      </li>
+      <li>
+        Geen TLS in Traefik: Tailscale Funnel regelt HTTPS.
+        <code>forwardedHeaders.insecure=true</code> zorgt dat Traefik de
+        doorgestuurde headers vertrouwt. Dit is ruim ingesteld, want elke client
+        die de poorten rechtstreeks bereikt, wordt ook vertrouwd.
+      </li>
+      <li>
+        De Docker-socket is als <code>:ro</code> gemount. Dat beschermt het
+        bestand, maar beperkt niet wat via de Docker-API kan.
+      </li>
+    </ul>
+
+    <h2>Authelia</h2>
+    <h3>Algemeen doel</h3>
+    <p>
+      Authelia is een centraal inlogportaal (Single Sign-On) dat voor andere
+      applicaties staat.
+    </p>
+    <h3>Motivatie</h3>
+    <p>
+      Zo log ik één keer in voor de Todo-app, Memos en Uptime Kuma.
+      Alternatieven zoals Authentik of Keycloak zijn zwaarder en uitgebreider
+      dan ik nodig heb.
+    </p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>
+        Draait onder <code>/auth</code>. De middleware
+        <code>authelia-slash</code> stuurt <code>/auth</code> door naar
+        <code>/auth/</code>.
+      </li>
+      <li>
+        Gebruikers staan in <code>users_database.yml</code> met een
+        Argon2id-hash, dus zonder externe database.
+      </li>
+      <li>
+        Voor mijn domein geldt <code>one_factor</code> (alleen wachtwoord). De
+        standaardregel <code>two_factor</code> geldt voor al de rest.
+      </li>
+      <li>
+        Sessies gelden voor één domein, ook op de andere poorten. Meldingen gaan
+        naar <code>notification.txt</code> omdat er geen mailserver is.
+      </li>
+    </ul>
+
+    <h2>Todo-app</h2>
+    <h3>Algemeen doel</h3>
+    <p>Een zelfgebouwde takenlijst voor schooltaken en deadlines.</p>
+    <h3>Motivatie</h3>
+    <p>Met de Todo-app wist ik perfect wanneer ik wat moest doen.</p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>
+        Eigen <code>Dockerfile</code> op basis van <code>node:22-slim</code>;
+        luistert intern op poort 5000.
+      </li>
+      <li>
+        Zit op <code>proxy</code> (voor Traefik) en <code>internal</code> (voor
+        de database).
+      </li>
+      <li>
+        De gebruikersnaam komt uit de header <code>Remote-User</code> van
+        Authelia.
+      </li>
+    </ul>
+
+    <h2>MySQL (todo-db)</h2>
+    <h3>Algemeen doel</h3>
+    <p>De relationele database waarin de taken bewaard worden.</p>
+    <h3>Motivatie</h3>
+    <p>
+      MySQL is bekend, goed gedocumenteerd en heeft met
+      <code>mysqldump</code> een eenvoudige manier om backups te maken.
+    </p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>
+        Alleen op het <code>internal</code>-netwerk, zonder gepubliceerde
+        poorten.
+      </li>
+      <li>
+        Gegevens staan in het volume <code>todo_db_data</code>; wachtwoorden
+        komen uit <code>.env</code>.
+      </li>
+      <li>
+        Een healthcheck met <code>mysqladmin ping</code> meldt wanneer de
+        database klaar is.
+      </li>
+    </ul>
+
+    <h2>Memos (notities)</h2>
+    <h3>Algemeen doel</h3>
+    <p>Een lichte notitie-app.</p>
+    <h3>Motivatie</h3>
+    <p>
+      Ik gebruik Memos voor lesnotities en code-snippets. Het is veel lichter
+      dan bijvoorbeeld Nextcloud, en mijn notities blijven op mijn eigen server.
+    </p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>
+        Ingebouwde SQLite-database in het volume <code>notities_data</code>, dus
+        geen extra databasecontainer.
+      </li>
+      <li>
+        Intern poort 5230, via entrypoint 8081 en publiek via poort 8443. Een
+        eigen poort vermijdt problemen met een subpad.
+      </li>
+    </ul>
+
+    <h2>Uptime Kuma (status)</h2>
+    <h3>Algemeen doel</h3>
+    <p>Een dashboard dat controleert of services online zijn.</p>
+    <h3>Motivatie</h3>
+    <p>Ik zie in één oogopslag wat er niet werkt.</p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>Instellingen staan in het volume <code>uptime_kuma_data</code>.</li>
+      <li>
+        Intern poort 3001, via entrypoint 8082 en publiek via poort 10000,
+        achter Authelia.
+      </li>
+    </ul>
+
+    <h2>Backup (docker-volume-backup)</h2>
+    <h3>Algemeen doel</h3>
+    <p>Maakt automatisch versleutelde backups van de Docker-volumes.</p>
+    <h3>Motivatie</h3>
+    <p>
+      Zo verlies ik geen data en hoef ik er niet zelf aan te denken. Dit draait
+      als container mee, zonder apart script op de host.
+    </p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>
+        Elke dag om 03:00 (tijdzone van de container, standaard UTC); backups
+        ouder dan 7 dagen worden verwijderd.
+      </li>
+      <li>
+        Inhoud: de SQL-dump, Memos, Uptime Kuma en de Authelia-map. Versleuteld
+        met GPG en opgeslagen in <code>./backups</code>.
+      </li>
+    </ul>
+
+    <h2>Info-pagina (Nginx)</h2>
+    <h3>Algemeen doel</h3>
+    <p>Deze documentatiepagina.</p>
+    <h3>Motivatie</h3>
+    <p>
+      Een statische pagina heeft genoeg aan Nginx: klein, snel en zonder
+      database.
+    </p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>
+        Image <code>nginx:1.27-alpine</code>, map <code>./info-pagina</code> als
+        read-only gemount.
+      </li>
+      <li>
+        Route <code>PathPrefix(`/`)</code> met prioriteit 1, zodat
+        <code>/auth</code> en <code>/todo</code> voorgaan. Bewust publiek.
+      </li>
+    </ul>
+
+    <h1>Deployment</h1>
+    <p>
+      Alle services draaien met Docker Compose op één machine. Tailscale Funnel
+      maakt ze bereikbaar via internet, zonder poorten open te zetten op de
+      router en zonder eigen domeinnaam of VPS. Funnel regelt ook het
+      HTTPS-certificaat.
+    </p>
+    <pre>
+Internet (HTTPS)
+  └─ Tailscale Funnel
+       ├─ :443   → localhost:80   → info-pagina, /auth, /todo → todo-db
+       ├─ :8443  → localhost:8081 → Memos
+       └─ :10000 → localhost:8082 → Uptime Kuma</pre
+    >
+    <h3>Zelf opzetten</h3>
+    <ol>
+      <li>
+        Installeer Docker (met Compose) en Tailscale, en schakel Funnel in voor
+        je tailnet.
+      </li>
+      <li>
+        Plaats de broncode in een map met de naam <code>devopsproject</code>.
+        Traefik verwacht het netwerk <code>devopsproject_proxy</code>.
+      </li>
+      <li>
+        Kopieer <code>.env.example</code> naar <code>.env</code> en vul de
+        waarden in.
+      </li>
+      <li>
+        Vervang in <code>authelia/configuration.yml</code> het domein door je
+        eigen <code>*.ts.net</code>-naam en kies nieuwe secrets. Pas ook de
+        links op deze pagina aan.
+      </li>
+      <li>
+        Zet in <code>authelia/users_database.yml</code> je eigen gebruiker. Een
+        hash maak je met:
+        <pre>
+docker run --rm -it authelia/authelia:4.38.17 authelia crypto hash generate argon2</pre
+        >
+      </li>
+      <li>
+        Start alles en controleer:
+        <pre>
+docker compose up -d --build
+docker compose ps</pre
+        >
+      </li>
+      <li>
+        Publiceer de drie poorten:
+        <pre>
+sudo tailscale funnel --bg 80
+sudo tailscale funnel --bg --https=8443 http://localhost:8081
+sudo tailscale funnel --bg --https=10000 http://localhost:8082
+tailscale funnel status</pre
+        >
+      </li>
+    </ol>
   </body>
 </html>
