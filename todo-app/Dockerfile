@@ -6,7 +6,7 @@ WORKDIR /app
 # Kopieer package.json naar app
 COPY package.json .
 
-# Installeer Express en MySQL-driver
+# Installeer Express en mysql2
 RUN npm install --omit=dev
 
 # Kopieer app.js naar app
@@ -15,5 +15,5 @@ COPY app.js index.html style.css ./
 # Werk op poort 5000
 EXPOSE 5000
 
-# Dit is het startcommando dat gebeurt zodra de container aan is
+# Dit is het startcommando dat gebeurt zodra de container aan is.
 CMD ["node", "app.js"]

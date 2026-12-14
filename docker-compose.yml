@@ -54,24 +54,14 @@ services:
   # 2. Authenticatie (Authelia SSO) Deze blok zorgt ervoor dat je de apps later met 1 regel code kunt beveiligen
   authelia:
     image: authelia/authelia:4.38.17
-    container_name: authelia                                           # Dit geeft de draaiende container een vaste naam
+    container_name: authelia                                                                                                    # Dit geeft de draaiende container een vaste naam
     restart: unless-stopped
     volumes:
-      - ./authelia:/config                                             # Dit zorgt ervoor dat je authelie configuration.yml en users_databse.yml kan lezen
+      - ./authelia:/config                                                                                                      # Dit zorgt ervoor dat je authelie configuration.yml en users_databse.yml kan lezen
     networks:
       - proxy 
-    #labels:
-      #- "traefik.enable=true"                                          # Dit zorgt ervoor dat het verkeer hiernaartoe word gestuurd
-      #- "traefik.http.routers.authelia.rule=Host(`auth.${DOMAIN}`)" 
-      #- "traefik.http.routers.authelia.entrypoints=websecure"          # Zorgt ervoor dat de inlogpagina alleen via https bereikbaar is, nooit onversleuteld via http.
-      #- "traefik.http.routers.authelia.tls.certresolver=letsencrypt"   # Laat traefik automatisch een gratis https certificaat aanvragen bij Let's Encrypt voor jou domein
-      #- "traefik.http.services.authelia.loadbalancer.server.port=9091" # Authelie draait standaart niet op poort 80 maar op 8081 en hiermee weet traefik bij welke interne poort hij moet aankloppen
-      # Middelware hiermee gaan we andere containers beveiligen
-      #- "traefik.http.middlewares.authelia.forwardauth.address=http://authelia:9091/api/authz/forward-auth"
-      #- "traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true"
-      #- "traefik.http.middlewares.authelia.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Name,Remote-Email"
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable=true"                                                                                                   # Dit zorgt ervoor dat het verkeer hiernaartoe word gestuurd
       - "traefik.http.middlewares.authelia.forwardauth.address=http://authelia:9091/auth/api/authz/forward-auth"
       - "traefik.http.middlewares.authelia.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Name,Remote-Email"
       - "traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true"
@@ -80,7 +70,7 @@ services:
       - "traefik.http.routers.authelia.rule=PathPrefix(`/auth`)"
       - "traefik.http.routers.authelia.entrypoints=web"
       - "traefik.http.routers.authelia.middlewares=authelia-slash@docker"
-      - "traefik.http.services.authelia.loadbalancer.server.port=9091"
+      - "traefik.http.services.authelia.loadbalancer.server.port=9091"                                                          # Authelie draait standaart niet op poort 80 maar op 8081 en hiermee weet traefik bij welke interne poort hij moet aankloppen
 
 
   # 3. Backup Service
@@ -148,7 +138,7 @@ services:
       - "traefik.http.services.todo.loadbalancer.server.port=5000"  # Flask draait intern op poort 5000
 
 
-  # 6. Database voor eigen applicatie
+  # 6. Database
   todo-db:
     image: mysql:8.4
     container_name: todo-db
